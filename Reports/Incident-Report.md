@@ -8,23 +8,27 @@
 
 On December 6, an external MySQL client using `root` submitted a ransom demand, requested all rows from tables including a credentials table, then attempted to drop four databases. The server sent **4,638,444 bytes** toward that IP in two Azure flow records. Treat the credentials as exposed while investigating. Neither the contents of those bytes nor permanent data loss can be established from the exports. [E18–E22, Dec 6 16:27–16:45]
 
-On December 14, a remote Windows `admin` logon was followed by execution of `dControl.exe` and SYSTEM writes targeting Microsoft Defender. Several settings reverted shortly afterward. The evidence establishes an attempt to weaken protection. It leaves the effective protection state and the operator's identity unresolved. [E02–E06, Dec 14 10:42–10:49]
+On December 14, a remote Windows `admin` logon was followed by execution of `dControl.exe` and SYSTEM writes targeting Microsoft Defender. Several settings reverted shortly afterward. The evidence establishes an attempt to weaken protection. It leaves the effective protection state and the identity of the person behind the session unresolved. [E02–E06, Dec 14 10:42–10:49]
 
-The lab owner confirmed in MySQL Workbench that a ransom note demanded **0.0183 BTC within 48 hours** and the original application databases were no longer visible. The owner successfully locked the remote MySQL root account. The December 5 account setup was authorized. [M1–M4]
+I verified the ransom demand in MySQL Workbench. It called for **0.0183 BTC within 48 hours**. The original application databases had disappeared from the schema list. I isolated the VM through Microsoft Defender and locked the remote MySQL root account. [M1–M3, M6]
 
 **Remaining priorities** — verify continued containment, preserve volatile state and disks, and rotate exposed credentials from a trusted system. Investigate the database and Windows activity separately unless stronger evidence connects them.
 
 ## 2. Incident overview
 
-The lab owner intentionally exposed a Windows jump host running MySQL. The owner authorized the initial December 5 account configuration. No subsequent remote access list was provided. The report uses **VM-A** and **operator** for the host and owner, omits private addressing, machine SIDs and payment/contact details, and defangs external indicators. Generic account and schema names are retained for correlation. No production impact is established.
+I built this Azure honeypot as part of Josh Madakor’s guided Cyber Range lab. I configured a Windows VM running MySQL and deliberately exposed Remote Desktop and MySQL to the internet. I created the `admin` account during setup on December 5. My investigation focused on how that account was later used and whether the database logs supported the ransom note’s claims.
+
+I refer to the VM as **VM-A** and my usual Windows account as **my lab account**. I removed private addresses, machine identifiers, payment details and contact information from the public evidence and defanged external indicators. All findings concern the lab.
 
 ## 3. Investigation scope and methodology
 
-Python parsed all 22 UTF-8 CSVs with quoted fields intact and checked row widths. The 3,129 rows include summaries and repeated views. Evidence IDs below identify exact source filenames. Dates throughout are December 2026. Times are event times unless labeled as summary or flow timestamps.
+I ran KQL queries in Microsoft Defender Advanced Hunting, exported the results and checked the database state in MySQL Workbench. I used AI assistance to analyze the exports, compare the two Defender investigation packages and draft this report. The AI-assisted review used Python to check the structure of 22 CSV files and correlate events. The 3,129 rows include summaries and overlapping views.
 
-- MySQL embedded UTC timestamps minus six hours differ from displayed event or query times by less than one second across E16 and E18–E21. Use embedded time for ordering. Assume other exports share the display setting. Their offsets are unmarked. E15 nested password times differ from the event clock, so only the outer timestamps are used.
-- Match E19 to E18 by username, IP, connection ID and displayed connection time. Require an embedded query timestamp from zero to under 60 seconds after connection. Every query had one match, with maximum delay 1.410279 seconds. This checks the supplied join within these exports. It cannot discover omitted queries.
-- Count identical projected rows separately for inventory. For authentication, group by logon ID and then by source and second to estimate interactive episodes. For SQL, compare exact raw strings across extracts. Do not add summary counts to underlying records.
+The evidence IDs below link findings to source filenames. Dates are in December 2026. The timeline uses Central Standard Time unless otherwise marked.
+
+- **Time alignment.** Embedded MySQL timestamps converted from UTC to CST differ from the displayed times by less than a second in E16 and E18–E21. I used the embedded timestamps to order SQL statements. I treated other exports as CST where offsets were missing. For E15, I used the outer event clock because nested password timestamps differed.
+- **Session matching.** The Python check matched E19 queries to E18 connections by username, IP, connection ID and displayed connection time. It required a delay of at least zero and less than 60 seconds. Every exported query in E19 matched one connection, with a maximum delay of 1.410279 seconds. This check cannot identify omitted queries.
+- **Counting events.** The inventory counts every exported row. For the RDP estimate, the analysis grouped logon IDs by source and second. For SQL, it compared raw statements across extracts to avoid counting the same evidence twice.
 - **Confirmed** means directly recorded behavior. **Likely** indicates converging evidence with a missing link. **Unverified** identifies an outcome or attribution the data cannot resolve. Source labels such as “validated” or “malicious” do not decide these judgments.
 
 ## 4. Evidence inventory
@@ -60,14 +64,14 @@ E05 matches E04 on time, action, filename, path, process and hash. E11 repeats t
 
 ### Manual evidence
 
-The following observations come from the lab owner. Workbench screenshots support M1–M3. The original images are withheld for privacy. M1–M3 have no supplied timestamps, so their position relative to the last logged query is unknown.
+I collected these observations during setup, investigation and recovery. The Workbench screenshots support M1–M3, but I could not establish their exact timing relative to the last logged SQL query.
 
 ID | Observation
 ---|---
 M1 | MySQL Workbench displayed a ransom note demanding 0.0183 BTC within 48 hours.
 M2 | The original application databases were no longer visible in Workbench.
-M3 | The owner successfully locked the remote MySQL root account.
-M4 | The owner confirmed the December 5 account configuration was authorized.
+M3 | I locked `root@%` and verified that `root@localhost` remained unlocked.
+M4 | I configured the Windows accounts on December 5 as part of the lab setup.
 M5 | The original Workbench view lists four application tables in `it_dept`.
 M6 | Defender shows device isolation completed. The submission time is displayed separately from the status.
 M7 | The sample-data script returned counts for four tables after reload.
@@ -88,7 +92,7 @@ Windows file encryption | Unverified | Recent shortcuts and a Notepad argument, 
 
 Day and CST | Observation | Source
 ---|---|---
-05 17:36:15–17:49:58 | Operator creates admin, adds it to Administrators at 17:37:18 and adds Guest to Remote Desktop Users at 17:49:58. Authorized setup. | E15, M4
+05 17:36:15–17:49:58 | During setup, I created `admin`, added it to Administrators at 17:37:18 and added Guest to Remote Desktop Users at 17:49:58. | E15, M4
 06 16:27:49.224–49.848 | ID 19 denied, ID 20 connects from 64[.]89[.]163[.]176 and submits a transaction setting. Earliest query-backed external access in this suspicious sequence. | E16, E18, E19
 06 16:28:14–16 | ID 23 enumerates databases, 24 submits ransom schema and message statements, 26 requests global create/drop rights. | E19, E20
 06 16:28:17–47 | Table reads begin with credentials and end with countrylanguage. | E18, E19
@@ -106,12 +110,12 @@ Day and CST | Observation | Source
 
 ### Manual investigation and response · times unavailable
 
-- **Workbench review [M1–M2]** — The owner found the 0.0183 BTC demand with a 48-hour deadline and could no longer see the original application databases. The deadline start time is unknown.
-- **Containment [M3]** — The owner successfully locked the remote MySQL root account. The December 19 queries cannot be classified as occurring before or after the lock.
+- **Workbench review [M1–M2]** — I found the ransom demand in `recover_your_data` and checked the schema list against the original setup. I could not determine when the 48-hour deadline began.
+- **Containment [M3]** — I locked the remote MySQL root account. The evidence does not establish whether the December 19 queries occurred before or after the lock.
 
 ## 7. Windows endpoint analysis
 
-**Authentication.** E01 (undated) sums to 1,030 failures, 231 successes and 123 events labeled attempted. These are separate action totals. Administrator (276), admin (163) and usuario (80) lead failures. The pattern suggests guessing, but there is no source or timestamp to connect failures to a success. Success counts include desktop and font service accounts. The operator has 63 successes and admin has 27.
+**Authentication.** E01 (undated) sums to 1,030 failures, 231 successes and 123 events labeled attempted. These are separate action totals. Administrator (276), admin (163) and usuario (80) lead failures. The pattern suggests guessing, but there is no source or timestamp to connect failures to a success. Success counts include desktop and font service accounts. My lab account recorded 63 successes and `admin` recorded 27.
 
 E02 contains 27 admin rows, including 15 Network and 12 RemoteInteractive. The latter reduce to eight IDs in four source/time clusters in the timeline. Blank-IP copies share IDs with populated rows. Paired IDs within each cluster could reflect related logon contexts. Four likely RDP episodes are a working estimate pending Terminal Services logs. The first December 7 logon is suspicious, with no proof of authorization either way. December 14 provides the strongest behavioral evidence.
 
@@ -217,19 +221,19 @@ Indicator | Account and significance | Source and CST | Confidence
 
 ## 13. Incident severity and impact assessment
 
-**High for this lab.** External root queries and security-control changes make the host untrustworthy even if recovery checks show intact databases. Confidentiality risk is highest for credentials. Integrity is uncertain because privileges and schemas were targeted. The owner observed loss of database visibility [M2], consistent with the destructive requests [E21]. Permanent deletion and an application outage remain unverified. The visible demand confirms extortion [M1]. The remote root lock [M3] addresses one access path. Other accounts and active sessions still require review. There is no verified outage duration, affected person count or production loss.
+**High for this lab.** External root queries and security-control changes make the host untrustworthy even if recovery checks show intact databases. Confidentiality risk is highest for credentials. Integrity is uncertain because privileges and schemas were targeted. I could no longer see the original application databases in Workbench [M2], consistent with the destructive requests [E21]. Permanent deletion and an application outage remain unverified. The visible demand confirms extortion [M1]. The remote root lock [M3] addresses one access path. Other accounts and active sessions still require review. There is no verified outage duration, affected person count or production loss.
 
 ## 14. Containment and recovery
 
-**Isolation [M6].** Defender marked the device isolation action completed. The console shows a submission time of December 19 at 2:55:56 PM. Its time zone is unspecified. The release dialog does not establish that release completed.
+**Isolation [M6].** I verified that Defender marked device isolation as completed. The console shows a submission time of December 19 at 2:55:56 PM without a time zone. The screenshot shows the release prompt, so I could not verify that the device was released.
 
 ![Defender records completed device isolation](../Screenshots/04-Containment/isolation.png)
 
-**Remote access [M3].** Workbench shows `root@%` locked and `root@localhost` unlocked. The result does not verify that existing connections ended.
+**Remote access [M3].** I locked `root@%` and checked the `account_locked` field in Workbench. It showed `Y` for `root@%` and `N` for `root@localhost`. I could not verify whether existing connections ended.
 
 ![Remote root lock verification](../Screenshots/04-Containment/lock.png)
 
-**Lab recovery [M7].** The seed script reported 100 customers, 231 orders, 231 payments and 33 credential rows. The four names match the initial schema [M5]. No comparison with original records or verified backup was available.
+**Lab recovery [M7].** I reloaded the sample dataset and checked the row counts for all four original table names [M5]. Workbench reported 100 customers, 231 orders, 231 payments and 33 credential rows. Without a verified backup, I could not compare the reloaded rows with the original records.
 
 ![Rows loaded for the four sample tables](../Screenshots/05-Recovery/reload.png)
 
@@ -246,12 +250,12 @@ Monitoring | Alert on remote root queries, ransom schema names, bursts of table 
 
 ## 15. Investigation limitations
 
-Filtered results omit original query definitions, full device identifiers in several exports, boot boundaries, complete SQL sessions, response codes, packet contents and disk images. Some raw SQL is incomplete. The supplied files cannot establish the first-ever compromise, password acquisition method, note origin or a common operator. The CSV reviewer did not query the live tenant or VM. Workbench findings and containment status are owner-reported [M1–M3]. [Follow-up KQL and forensic checks](../KQL-Queries/Follow-Up-Hunts.md) identify the evidence needed to resolve these questions.
+My exports omit boot boundaries, complete SQL sessions, response codes, packet contents and some device identifiers. Some SQL statements are incomplete. I reconstructed the published KQL from my lab notes because the CSV files do not include the original query definitions. The evidence does not establish initial access, how credentials were obtained, who wrote the Windows note or whether the same person accessed both services. The [follow-up queries and forensic checks](../KQL-Queries/Follow-Up-Hunts.md) describe how I would investigate those gaps.
 
 ## 16. Lessons learned
 
-Retain failures and successes with source IP, device, event ID and boot context. Preserve MySQL connection opens, closes, default schemas and outcomes together. Capture flow intervals and both byte directions. Export registry paths alongside value names. These changes would make the next investigation less dependent on timing and file labels.
+The most useful change I would make is to collect SQL outcomes and rows sent alongside each statement. That would help distinguish requests from completed reads. I would also retain network flow intervals and source ports to match traffic to sessions, plus Windows boot times and full registry paths to distinguish logon contexts and verify configuration changes.
 
 ## 17. Conclusion
 
-The December 6 SQL sequence and the visible ransom note establish database extortion. The missing databases warrant urgent recovery checks. The remote root account was locked, but permanent loss and successful extraction remain unverified [E19–E22, M1–M3]. December 14 establishes a separate remote session associated with Defender tampering. Treat both as incidents until authorization and recovery checks are complete. The next decisive evidence is a comparison with trusted database backups, query outcomes and an offline examination of the Windows disk.
+I confirmed MySQL extortion by matching the December 6 SQL statements to the ransom note I found in Workbench. The evidence supports attempted destruction and possible data theft. It leaves permanent loss and successful extraction unresolved [E19–E22, M1–M3]. I investigated the December 14 Defender changes separately because I found no reliable link between the Windows session and the MySQL client. My recovery checks verified a sample data reload, not restoration of the original records [M7].
