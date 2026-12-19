@@ -4,19 +4,19 @@
 
 [Overview](../README.md) · [Incident report](../Reports/Incident-Report.md)
 
-This analysis describes the two host collections alone. The incident report adds process and registry events from December 14. Its times are six hours behind UTC. Account and source aliases here apply only to this report.
+I collected two Microsoft Defender for Endpoint investigation packages during Josh Madakor’s guided Cyber Range lab. I compared them to answer two questions. What changed on the Windows VM, and which changes could I connect to the December 14 remote session? I use UTC here and Central Standard Time (UTC−6) in the [incident timeline](Incident-Report.md#6-chronological-attack-timeline).
 
 ## 1. Executive summary
 
-**Suspected compromise.** Two independent Windows artifacts place `dControl.exe` on an administrator profile’s desktop and support execution on December 14. The filename is consistent with a Defender management utility. Establishing whether the lab operator authorized this activity is the highest priority.
+**The Windows Security logs missed December 14, but two other artifacts preserved evidence of execution.** I matched the desktop path for `dControl.exe` in Prefetch and Background Activity Moderator (BAM) records. Their timestamps align with the process and registry events in my [endpoint investigation](Incident-Report.md#7-windows-endpoint-analysis). I could not identify the person behind the session.
 
-On December 18–19, the host recorded **16,056 failed network logons and nine lockouts** of an existing administrator account. One external address generated 97.3% of failures and held eight connections to TCP 445 at collection. This strongly supports automated password guessing. The retained records do not establish how the desktop executable arrived, who ran it, or whether the later network activity was related.
+The December 18–19 Security log recorded **16,056 failed network logons** across multiple target names and **nine lockouts** of an existing administrator account. One external address accounted for 97.3% of failures and had eight TCP 445 connections open at collection. I treated this as a separate password-guessing investigation because I found no evidence connecting it to the earlier execution.
 
 ## 2. Investigation methodology
 
-The AI-assisted package analysis used Python to read both ZIPs without launching collected content, compute SHA-256 digests, compare CSV fields and text exports, and group Windows Security events by ID, account, source and logon type. The analysis parsed EVTX records with `evtx`, decompressed the relevant Prefetch file with `dissect.util` and decoded Windows FILETIME values from Prefetch and Background Activity Moderator (BAM) data.
+I used AI assistance to compare the packages and draft this report. The Python analysis read both ZIPs without running any collected executables, calculated SHA-256 digests, compared CSV and text exports, and grouped Security events by ID, account, source and logon type. It used `evtx` to parse Windows event logs and `dissect.util` to decompress the Prefetch file, then decoded Windows FILETIME values in Prefetch and BAM.
 
-The analysis compared distinct task names separately from trigger rows and checked service changes against process listings. “Before” and “after” follow the supplied package labels. Neither label establishes the time of initial access. Account A and Sources A/B are local report aliases. Usernames, full SIDs, addresses and private paths are withheld.
+I used the collection labels “before” and “after” to distinguish the snapshots. They do not establish when initial access occurred. I compared service states with running processes and counted distinct task names separately from trigger rows. I use Account A and Sources A/B as aliases within this report and omit full user SIDs, addresses and private account paths.
 
 ## 3. Evidence inventory
 
@@ -61,14 +61,14 @@ The tables below identify the source files for each comparison. Filenames contai
 **High confidence in execution. Intent and binary identity remain unresolved.**
 
 - `Prefetch Files/Prefetch/DCONTROL.EXE-2C17762F.pf` contains a path ending in `Users\<Account A>\Desktop\dControl.exe`. Its version 31 header and file information show a run count of three and timestamps at 16:46:38.077, 16:46:39.375 and 16:46:39.587. These closely spaced entries need not represent three deliberate user actions.
-- `Autoruns/Autoruns.txt` records the same desktop path under `HKLM\System\CurrentControlSet\Services\bam\State\UserSettings\S-1-5-18`. The first eight value bytes decode to 16:46:50.788. The SYSTEM association merits investigation. The profile path alone cannot identify the operator.
-- The filename resembles Defender Control, which can disable Defender. The executable itself was unavailable for hashing or signature verification. BAM records activity and does not configure automatic execution.
+- `Autoruns/Autoruns.txt` records the same desktop path under `HKLM\System\CurrentControlSet\Services\bam\State\UserSettings\S-1-5-18`. The first eight value bytes decode to 16:46:50.788. The entry is associated with SYSTEM. The desktop path alone cannot identify who launched the file.
+- I found no copy of the executable in the packages to verify its signature. The separate Defender file export recorded a SHA-256 value. The Prefetch filename suffix serves a different purpose and cannot identify the binary. The BAM record alone does not establish persistence.
 
 ### 5.2 Repeated NTLM failures and administrator lockouts
 
 In the later `Security.evtx`, all 16,056 event 4625 records were NTLM network logons (type 3), spanning December 18 16:10:27 through December 19 20:23:08. Nine source address values and 19 distinct target strings appear. Source A contributed 15,615 failures. Source B contributed 306, including 102 targeting Account A.
 
-Nine event 4740 records name Account A, from record 375176 through 390183. Multiple sources targeted this account, so individual lockouts cannot be attributed from totals alone. The earlier `Security.evtx` already records account creation (4720) and local group additions (4732). Both `LocalGroups.txt` snapshots list Account A as an administrator. Calling it a newly created backdoor would misdate the evidence.
+Nine event 4740 records name Account A, from record 375176 through 390183. Multiple sources targeted this account, so individual lockouts cannot be attributed from totals alone. The earlier `Security.evtx` already records account creation (4720) and local group additions (4732). Both `LocalGroups.txt` snapshots list Account A as an administrator. I ruled out a new administrator account as an explanation for these lockouts. Account A already held that role in the earlier snapshot.
 
 The only later type 3 success (4624, record 380152, December 19 04:36:28) was **ANONYMOUS LOGON** from Source A. There were no later type 10 successes in the retained log. Anonymous access does not demonstrate valid administrator credentials.
 
@@ -76,9 +76,9 @@ The only later type 3 success (4624, record 380152, December 19 04:36:28) was **
 
 `Network Connections/ActiveNetConnections.txt` shows listeners on TCP 445 and 3389 in both captures. The later eight established local TCP 445 connections all belonged to PID 4 and shared Source A. Both `SMB Session/Summary.txt` files report no SMB sessions. A TCP connection can exist without an authenticated share session. These snapshots establish neither file transfer nor lateral movement.
 
-### 5.4 Defender state after the suspected execution
+### 5.4 Defender state after execution
 
-`Services.csv` shows WdNisSvc retained manual startup while changing from running to stopped. `Processes.csv` correspondingly loses `NisSrv.exe` while retaining `MsMpEng.exe`. A stopped manual service is insufficient to establish tampering. Running services also cannot establish continuous real-time protection.
+I compared `Services.csv` with `Processes.csv`. The network inspection service (`WdNisSvc`) changed from running to stopped while its startup type remained manual. `NisSrv.exe` appeared only in the earlier process list, and `MsMpEng.exe` appeared in both. These snapshots cannot tell me how long real-time protection was active.
 
 Only the earlier package contains `MPSupportFiles.cab`. The later `MpCmdRunLog.txt` reports a file lookup failure despite a completed WdSupportLogs command in `Forensics Collection Summary.csv`. This limits visibility into protection settings, exclusions and prior state changes. It does not establish deliberate interference.
 
@@ -103,22 +103,24 @@ Only the earlier package contains `MPSupportFiles.cab`. The later `MpCmdRunLog.t
 | Technique | Confidence and basis |
 |---|---|
 | [T1110.001 · Password Guessing](https://attack.mitre.org/techniques/T1110/001/) | High. Repeated network failures and account lockouts in `Security.evtx` support guessing. Password values are unavailable to distinguish spraying |
-| [T1685 · Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) | Hypothesis only. `DCONTROL.EXE-2C17762F.pf` and `Autoruns.txt` support execution of a suggestively named file. No confirmed protection change |
+| [T1685 · Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) | The packages support execution. The [separate Defender registry evidence](Incident-Report.md#7-windows-endpoint-analysis) confirms settings changed. The duration of any protection gap remains unknown. |
 
 ## 8. Investigation limitations
 
-The earlier `Security.evtx` spans December 5 17:34:42 to December 6 00:07:29. The later log spans December 18 16:10:24 to December 19 20:23:10. **Neither covers December 14.** Each contains only 11 process creation events (4688). Failure counts are window totals, not comparable rates.
+The earlier `Security.evtx` spans December 5 17:34:42 to December 6 00:07:29. The later log spans December 18 16:10:24 to December 19 20:23:10. **Neither covers December 14.** Each contains only 11 process creation events (4688). Failure counts are window totals, not comparable rates. I kept the 16,056 failures separate from the 1,030 failures in the Defender summary. The summary lacks individual timestamps, so I could not measure overlap.
 
 The packages are selective snapshots. They lack a full disk image, continuous traffic capture and a complete registry history. Some `Services.csv` rows have inconsistent field counts, so named service findings rely on direct row inspection. The earlier support cabinet was inventoried only. Missing artifacts cannot establish deletion or rule out transient activity.
 
 ## 9. Recommendations
 
 1. **Preserve and contain.** Keep the honeypot isolated from trusted networks, restrict outbound access and preserve a disk snapshot and off-host logs before rebuilding. Limit public SMB and RDP to the intended experiment.
-2. **Resolve the December 14 execution.** Check operator notes and MDE process, file and registry telemetry around 16:46 UTC. Recover the binary safely, calculate its SHA-256, verify its signature and identify its parent, account and download origin.
+2. **Verify the executable.** Compare a preserved copy of `dControl.exe` with the SHA-256 recorded in Defender file events. Check its signature and investigate how it reached the desktop.
 3. **Verify protection history.** Obtain Defender Operational events 5001 and 5007, protection status, exclusions and tamper protection settings. Compare with the intended baseline and investigate the failed support collection.
 4. **Reconstruct access.** Correlate cloud flow logs, RDP session logs and forwarded authentication records across the gap. Review Account A and rotate any exposed or reused credentials from a trusted host.
 5. **Improve retention.** Forward Security and Defender events off-host and size retention for the observed failure volume. Alert on named successes after failure bursts and unexpected security-tool execution.
 
 ## 10. Conclusion
 
-The strongest host finding is the December 14 desktop execution. The strongest network finding is sustained password guessing several days later. Treat VM-A as potentially compromised pending operator confirmation and recovery of the missing telemetry. The available evidence does not establish a successful credential attack, persistent access or sustained antivirus disablement.
+I used Prefetch and BAM to fill a gap in the Windows Security logs. The first Prefetch timestamp at 16:46:38 UTC falls about one second after Defender recorded Explorer launching `dControl.exe` at 10:46:37 AM CST. That timing and the matching path support the same execution. The registry events provide the evidence of Defender tampering.
+
+I found no evidence that the later password guessing led to an authenticated administrator session. The packages also leave persistence and the duration of any antivirus interruption unresolved.
