@@ -2,7 +2,7 @@
 
 **Microsoft Defender for Endpoint · December 2026 · All times UTC**
 
-[Overview](README.md) · [Incident report](Incident-Report.md)
+[Overview](../README.md) · [Incident report](../Reports/Incident-Report.md)
 
 This analysis describes the two host collections alone. The incident report adds process and registry events from December 14. Its times are six hours behind UTC. Account and source aliases here apply only to this report.
 

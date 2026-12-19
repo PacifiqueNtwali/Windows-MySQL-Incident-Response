@@ -1,6 +1,6 @@
 # Follow-up evidence collection
 
-[Return to report](Incident-Report.md) · These read-only KQL templates have not been run. Replace VM-A with the actual device name and confirm table names, field types and retention. UTC boundaries cover December 5–19 CST. Use TimeGenerated in Sentinel or adapt to Timestamp for Defender advanced hunting. Keep raw outputs private.
+[Return to report](../Reports/Incident-Report.md) · These read-only KQL templates have not been run. Replace VM-A with the actual device name and confirm table names, field types and retention. UTC boundaries cover December 5–19 CST. Use TimeGenerated in Sentinel or adapt to Timestamp for Defender advanced hunting. Keep raw outputs private.
 
 ## Which IPs failed before a successful logon?
 

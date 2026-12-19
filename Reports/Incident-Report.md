@@ -2,7 +2,7 @@
 
 **Incident review · 5–19 December 2026 · Central Standard Time (UTC−6) · High severity within the lab**
 
-[Evidence inventory](#4-evidence-inventory) · [Timeline](#6-chronological-attack-timeline) · [Indicators](#12-indicators-of-compromise) · [Follow-up queries](Hunts.md) · [Host forensics](Forensic-Analysis.md) · [Overview](README.md)
+[Evidence inventory](#4-evidence-inventory) · [Timeline](#6-chronological-attack-timeline) · [Indicators](#12-indicators-of-compromise) · [Investigation KQL](../KQL-Queries/README.md) · [Follow-up queries](../KQL-Queries/Follow-Up-Hunts.md) · [Host forensics](../Reports/Forensic-Analysis.md) · [Overview](../README.md)
 
 ## 1. Executive summary
 
@@ -117,17 +117,17 @@ E02 contains 27 admin rows, including 15 Network and 12 RemoteInteractive. The l
 
 **Process sequence.** E03 covers only December 14 10:42:26–10:50:01. Explorer launched Notepad under 11134862 at 10:42:59. LaunchTM and Task Manager appear at 10:43:12 across the paired IDs. Explorer launched dControl under 11134806 at 10:46:37. Task Manager started cmd at 10:47:44 and cmd launched MMC with `lusrmgr.msc` at 10:47:52. Parent filenames support this sequence, although process IDs are missing. Opening the console establishes no account change. E15 ends December 5.
 
-![Process events from the two remote logon contexts](screenshots/execution.png)
+![Process events from the two remote logon contexts](../Screenshots/02-Windows-Investigation/execution.png)
 
 **Files.** E04 contains 433 creates, 22 deletes, two modifications and one rename. OneDrive setup accounts for 20 deletes. At 17:50:41 on December 13 cmd deleted the OneDrive installer, consistent with update cleanup. At 17:56:24 cleanmgr modified two diagnostic XML files. The December 12 13:01:01 rename concerns ContentDeliveryManager. E05 shows Explorer creating dControl at 10:46:20 and deleting it at 10:47:02 on December 14. Its delivery mechanism is unknown. Neither shortcut hash identifies the text file. Its author, contents and creation time remain unknown.
 
-![Shortcut creation and the creation and deletion of dControl.exe](screenshots/files.png)
+![Shortcut creation and the creation and deletion of dControl.exe](../Screenshots/02-Windows-Investigation/files.png)
 
 **Defender.** E06 on December 14 shows MsMpEng setting DisableRealtimeMonitoring to 1 at 10:45:09 and SpyNetReporting from 2 to 0 at 10:45:13. These precede the recorded dControl execution. At 10:46:42 and 10:46:48 dControl as SYSTEM set DisableAntiSpyware and DisableAntiVirus to 1. At 10:46:48 it also created a key and set Debugger to a systray path. The filtered CSV omits the full key path. The wider Defender view showed the Debugger value under a key ending in mpcmdrun.exe. A service Start value changed from 2 to 3 at 10:46:44.
 
 At 10:49:50 E06 records the disable flags returning to 0, Start returning to 2 and both PassiveMode directions. Same-second ordering is uncertain. No restoration of SpyNetReporting or removal of Debugger is shown. Confirm with Defender operational events, effective policy and service state. SYSTEM attribution alone cannot establish how privileges were obtained.
 
-![Defender value changes under SYSTEM followed by several reversals](screenshots/defender.png)
+![Defender value changes under SYSTEM followed by several reversals](../Screenshots/02-Windows-Investigation/defender.png)
 
 **Persistence.** E07 contains 202 value sets, 174 key creations, 81 key deletions and 11 value deletions. OneDriveSetup initiated 423 rows. E08 includes Edge startup, OneDrive cleanup and userinit setting RunOnce for ctfmon at 17:49:54 on December 13. These names are consistent with ordinary startup tasks. Verify paths and signatures. No malicious autorun or durable persistence is established.
 
@@ -157,15 +157,15 @@ At 16:28:16 the client requested CREATE and DROP for the wildcard root account. 
 
 The original schema [M5] contained the same four table names targeted by the read requests. The later Workbench view [M1–M2] shows the demand and the recovery schema. The screenshots establish a change in visibility.
 
-![Original it_dept tables](screenshots/schema.png)
+![Original it_dept tables](../Screenshots/03-MySQL-Investigation/schema.png)
 
-![Workbench showing recover_your_data and the redacted 0.0183 BTC demand](screenshots/demand.png)
+![Workbench showing recover_your_data and the redacted 0.0183 BTC demand](../Screenshots/01-Detection/demand.png)
 
 ## 10. Data exfiltration and destruction assessment
 
 **Suspected extraction.** In E22 on Dec 6 the external source initiated traffic to VM-A on 3306. At 16:33:34 and 16:45:16, source-to-server bytes totaled 92,544 + 4,426 = 96,970. Server-to-source bytes totaled 4,489,654 + 148,790 = **4,638,444**. The return traffic was about 48 times the request volume. Combined with 31 full-table requests from the same IP at 16:28:17–47 [E19], this makes extraction plausible.
 
-![Two port 3306 records showing destination-to-source bytes in the last column](screenshots/flows.png)
+![Two port 3306 records showing destination-to-source bytes in the last column](../Screenshots/03-MySQL-Investigation/flows.png)
 
 **Successful exfiltration remains unconfirmed.** The byte count measures traffic toward the client. It does not identify application rows or establish how much sensitive data, if any, reached the client. Both flow timestamps follow the reads. Without flow start and end times, source ports or payloads, neither record can be tied to a specific MySQL session. Metadata, protocol overhead and unrelated query results may contribute. The ransom note [M1] provides no independent proof of copying. Correlate session-level audit results and rows sent with a matching decoded capture or recovered client copy to establish what was transferred.
 
@@ -173,7 +173,7 @@ The original schema [M5] contained the same four table names targeted by the rea
 
 **Attempted destruction.** E21 embedded times place it_dept first (16:28:47.694), then recover_your_data (.957), sakila (16:28:48.162) and world (.619) on Dec 6. The missing application databases in Workbench [M2] are consistent with successful deletion. Visibility can also change with permissions, schema filters or connection to a different instance. Verify the instance and effective grants, refresh the unfiltered schema list under a trusted administrator account and compare with independently retained binary logs, audit result codes, schema snapshots and tested backups. The query text and later ransom statements cannot establish success. Windows encryption remains unverified pending disk analysis and comparison with known-good files.
 
-![MySQL general log showing the four DROP DATABASE commands](screenshots/drops.png)
+![MySQL general log showing the four DROP DATABASE commands](../Screenshots/03-MySQL-Investigation/drops.png)
 
 ## 11. MITRE ATT&CK mapping
 
@@ -223,15 +223,15 @@ Indicator | Account and significance | Source and CST | Confidence
 
 **Isolation [M6].** Defender marked the device isolation action completed. The console shows a submission time of December 19 at 2:55:56 PM. Its time zone is unspecified. The release dialog does not establish that release completed.
 
-![Defender records completed device isolation](screenshots/isolation.png)
+![Defender records completed device isolation](../Screenshots/04-Containment/isolation.png)
 
 **Remote access [M3].** Workbench shows `root@%` locked and `root@localhost` unlocked. The result does not verify that existing connections ended.
 
-![Remote root lock verification](screenshots/lock.png)
+![Remote root lock verification](../Screenshots/04-Containment/lock.png)
 
 **Lab recovery [M7].** The seed script reported 100 customers, 231 orders, 231 payments and 33 credential rows. The four names match the initial schema [M5]. No comparison with original records or verified backup was available.
 
-![Rows loaded for the four sample tables](screenshots/reload.png)
+![Rows loaded for the four sample tables](../Screenshots/05-Recovery/reload.png)
 
 **Remaining actions**
 
@@ -246,7 +246,7 @@ Monitoring | Alert on remote root queries, ransom schema names, bursts of table 
 
 ## 15. Investigation limitations
 
-Filtered results omit original query definitions, full device identifiers in several exports, boot boundaries, complete SQL sessions, response codes, packet contents and disk images. Some raw SQL is incomplete. The supplied files cannot establish the first-ever compromise, password acquisition method, note origin or a common operator. The CSV reviewer did not query the live tenant or VM. Workbench findings and containment status are owner-reported [M1–M3]. [Follow-up KQL and forensic checks](Hunts.md) identify the evidence needed to resolve these questions.
+Filtered results omit original query definitions, full device identifiers in several exports, boot boundaries, complete SQL sessions, response codes, packet contents and disk images. Some raw SQL is incomplete. The supplied files cannot establish the first-ever compromise, password acquisition method, note origin or a common operator. The CSV reviewer did not query the live tenant or VM. Workbench findings and containment status are owner-reported [M1–M3]. [Follow-up KQL and forensic checks](../KQL-Queries/Follow-Up-Hunts.md) identify the evidence needed to resolve these questions.
 
 ## 16. Lessons learned
 

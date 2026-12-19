@@ -5,15 +5,23 @@ Microsoft Defender for Endpoint · Azure Traffic Analytics · MySQL · KQL · Wi
 
 **Did someone steal the database?** A MySQL client requested entire tables, including credentials, and submitted four database deletion commands. A ransom note later appeared in Workbench demanding **0.0183 BTC within 48 hours**. The evidence confirms extortion. The records leave open what data the client received and whether the databases were permanently lost.
 
-[Incident report](Incident-Report.md) · [Host forensics](Forensic-Analysis.md) · [Follow-up KQL](Hunts.md)
+## Explore the investigation
+
+| Section | Open |
+|---|---|
+| Architecture | [Azure diagram](Architecture/azure-architecture.png) |
+| Reports | [Incident timeline and response](Reports/Incident-Report.md) · [Before and after comparison](Reports/Forensic-Analysis.md) |
+| [All 22 queries](KQL-Queries/README.md) | [Windows](KQL-Queries/Windows-Queries.md) · [MySQL](KQL-Queries/MySQL-Queries.md) · [Network](KQL-Queries/Network-Queries.md) |
+| Further investigation | [Follow-up hunts](KQL-Queries/Follow-Up-Hunts.md) |
+| Evidence | [Screenshot index](Screenshots/README.md) · [Containment and recovery](Reports/Incident-Report.md#14-containment-and-recovery) |
 
 ## Lab architecture
 
-![Internet access through an Azure network security group to MySQL and Remote Desktop on one Windows VM, with logs collected for KQL analysis](azure-architecture.png)
+![Internet access through an Azure network security group to MySQL and Remote Desktop on one Windows VM, with logs collected for KQL analysis](Architecture/azure-architecture.png)
 
 ## Database activity
 
-![Four DROP DATABASE requests on connection 66](screenshots/drops.png)
+![Four DROP DATABASE requests on connection 66](Screenshots/03-MySQL-Investigation/drops.png)
 
 *The same connection submitted all four requests in under one second. The embedded UTC timestamps give the order.*
 
@@ -38,7 +46,7 @@ The December 5 account setup was authorized. I treated the MySQL and Windows act
 
 Defender recorded completed device isolation. I locked the remote MySQL root account and verified that local root remained unlocked. After reseeding the lab, Workbench reported 595 rows across four tables. These counts verify a sample data reload. Recovery of the original records and full host integrity remain unverified.
 
-[View the ransom note](screenshots/demand.png) · [Defender registry changes](screenshots/defender.png) · [Isolation and recovery evidence](Incident-Report.md#14-containment-and-recovery)
+[View the ransom note](Screenshots/01-Detection/demand.png) · [Defender registry changes](Screenshots/02-Windows-Investigation/defender.png) · [Isolation and recovery evidence](Reports/Incident-Report.md#14-containment-and-recovery)
 
 ## Evidence handling
 
