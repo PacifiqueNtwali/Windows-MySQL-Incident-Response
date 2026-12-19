@@ -7,6 +7,12 @@ Microsoft Defender for Endpoint · Azure Traffic Analytics · MySQL · KQL · Wi
 
 [Incident report](Incident-Report.md) · [Host forensics](Forensic-Analysis.md) · [Follow-up KQL](Hunts.md)
 
+## Lab architecture
+
+![Internet access through an Azure network security group to MySQL and Remote Desktop on one Windows VM, with logs collected for KQL analysis](azure-architecture.png)
+
+## Database activity
+
 ![Four DROP DATABASE requests on connection 66](screenshots/drops.png)
 
 *The same connection submitted all four requests in under one second. The embedded UTC timestamps give the order.*
